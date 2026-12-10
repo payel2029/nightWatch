@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Night Watch</title>
+<style>
+  :root { --bg:#0f1420; --panel:#171e2e; --line:#273147; --text:#e6e9f0; --muted:#8b95ab; --ok:#3ecf8e; --bad:#ff6b6b; --accent:#6ea8fe; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--text); }
+  main { max-width:1100px; margin:0 auto; padding:28px 20px 60px; }
+  header { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:24px; }
+  h1 { margin:0; font-size:22px; }
+  h2 { margin:0 0 12px; font-size:16px; }
+  .sub { color:var(--muted); font-size:13px; }
+  .pill { display:inline-flex; align-items:center; gap:8px; padding:6px 12px; border:1px solid var(--line); border-radius:999px; font-size:13px; }
+  .dot { width:9px; height:9px; border-radius:50%; background:var(--muted); }
+  .dot.ok { background:var(--ok); } .dot.bad { background:var(--bad); }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  @media (max-width:800px) { .grid { grid-template-columns:1fr; } }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:16px; }
+  textarea, pre { width:100%; min-height:320px; margin:0; padding:12px; background:#0b0f18; color:var(--text); border:1px solid var(--line); border-radius:8px; font:12.5px/1.45 ui-monospace, Consolas, monospace; white-space:pre-wrap; overflow:auto; }
+  textarea { resize:vertical; }
+  .row { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:10px; }
+  button { padding:7px 14px; border:1px solid var(--line); border-radius:7px; background:#222c42; color:var(--text); font:inherit; font-size:14px; cursor:pointer; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#0b0f18; font-weight:600; }
+  button:disabled { opacity:.5; cursor:default; }
+  table { width:100%; border-collapse:collapse; font-size:13.5px; }
+  th, td { text-align:left; padding:7px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:500; }
+  .ok { color:var(--ok); } .bad { color:var(--bad); }
+  code { font-family:ui-monospace, Consolas, monospace; font-size:12.5px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>Night Watch</h1>
+      <div class="sub">Real-time rule engine &middot; <code>GET /health</code> &middot; <code>POST /decide</code></div>
+    </div>
+    <span class="pill"><span id="dot" class="dot"></span><span id="health">Checking&hellip;</span></span>
+  </header>
+
+  <div class="grid">
+    <section>
+      <h2>Event</h2>
+      <textarea id="event" spellcheck="false" placeholder='Paste an event JSON here, or load one from the sample night.'></textarea>
+      <div class="row">
+        <button class="primary" id="send">Send to /decide</button>
+        <button id="next">Load next sample event</button>
+        <span class="sub" id="nextInfo"></span>
+      </div>
+    </section>
+    <section>
+      <h2>Response <span class="sub" id="status"></span></h2>
+      <pre id="response">No request sent yet.</pre>
+    </section>
+  </div>
+
+  <section>
+    <h2>Replay the sample night</h2>
+    <div class="sub">Sends every event in <code>fixtures/Night_Watch_Night_0.json</code> under a fresh session id and compares each answer with the expected one.</div>
+    <div class="row"><button class="primary" id="replay">Run sample night</button><span id="summary"></span></div>
+    <table id="results" hidden>
+      <thead><tr><th>Seq</th><th>Type</th><th>Decision</th><th>Result</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let night = null, nextIdx = 0, manualSid = 'ui-' + Date.now();
+
+async function checkHealth() {
+  try {
+    const r = await fetch('/health');
+    const ok = r.ok && (await r.json()).status === 'ok';
+    $('dot').className = 'dot ' + (ok ? 'ok' : 'bad');
+    $('health').textContent = ok ? 'Server is up' : 'Server unhealthy';
+  } catch { $('dot').className = 'dot bad'; $('health').textContent = 'Server unreachable'; }
+}
+
+async function loadNight() {
+  if (!night) {
+    const r = await fetch('/sample');
+    if (!r.ok) throw new Error('Could not load the sample night (' + r.status + ')');
+    night = await r.json();
+  }
+  return night;
+}
+
+async function post(ev) {
+  const r = await fetch('/decide', { method:'POST', headers:{ 'content-type':'application/json' }, body: typeof ev === 'string' ? ev : JSON.stringify(ev) });
+  const text = await r.text();
+  let body; try { body = JSON.parse(text); } catch { body = text; }
+  return { status: r.status, body };
+}
+
+$('send').onclick = async () => {
+  $('send').disabled = true; $('status').textContent = 'sending…';
+  try {
+    const { status, body } = await post($('event').value);
+    $('status').textContent = 'HTTP ' + status;
+    $('status').className = 'sub ' + (status < 400 ? 'ok' : 'bad');
+    $('response').textContent = typeof body === 'string' ? body : JSON.stringify(body, null, 2);
+  } catch (e) { $('status').textContent = ''; $('response').textContent = String(e); }
+  $('send').disabled = false;
+};
+
+$('next').onclick = async () => {
+  try {
+    const n = await loadNight();
+    if (nextIdx >= n.deliveries.length) { nextIdx = 0; manualSid = 'ui-' + Date.now(); }
+    const d = n.deliveries[nextIdx++];
+    $('event').value = JSON.stringify({ ...d.event, session_id: manualSid }, null, 2);
+    $('nextInfo').textContent = `event ${nextIdx} of ${n.deliveries.length} (seq ${d.event.seq}, ${d.event.type})`;
+  } catch (e) { $('nextInfo').textContent = e.message; }
+};
+
+function diff(exp, got) {
+  const out = [];
+  if (exp.status !== got.status) out.push(`status ${got.status} ≠ ${exp.status}`);
+  for (const k of Object.keys(exp.body)) {
+    if (k === 'explanation') continue;
+    if (k === 'facts') {
+      for (const f of Object.keys(exp.body.facts)) {
+        const g = got.body.facts ? got.body.facts[f] : undefined;
+        if (JSON.stringify(g) !== JSON.stringify(exp.body.facts[f])) out.push(`facts.${f}: ${JSON.stringify(g)} ≠ ${JSON.stringify(exp.body.facts[f])}`);
+      }
+    } else if (JSON.stringify(got.body[k]) !== JSON.stringify(exp.body[k])) out.push(`${k}: ${JSON.stringify(got.body[k])} ≠ ${JSON.stringify(exp.body[k])}`);
+  }
+  return out;
+}
+
+$('replay').onclick = async () => {
+  const btn = $('replay'), tbody = $('results').querySelector('tbody');
+  btn.disabled = true; tbody.innerHTML = ''; $('results').hidden = false; $('summary').textContent = 'running…'; $('summary').className = 'sub';
+  try {
+    const n = await loadNight(), sid = 'ui-replay-' + Date.now();
+    const groups = [];
+    for (const d of n.deliveries) {
+      const last = groups[groups.length - 1];
+      if (d.wave !== 'seq' && last && last.key === `${d.wave}:${d.block}`) last.items.push(d);
+      else groups.push({ key: d.wave === 'seq' ? null : `${d.wave}:${d.block}`, items: [d] });
+    }
+    let pass = 0, fail = 0;
+    for (const g of groups) {
+      const res = await Promise.all(g.items.map((d, i) => new Promise((r) => setTimeout(r, i * 20)).then(() => post({ ...d.event, session_id: sid }))));
+      g.items.forEach((d, i) => {
+        const dd = diff({ status: d.status, body: d.body }, res[i]);
+        dd.length ? fail++ : pass++;
+        const tr = document.createElement('tr');
+        [d.event.seq, d.event.type, res[i].body.decision ?? res[i].body.error ?? '', dd.length ? '✗ ' + dd.join('; ') : '✓ matches'].forEach((v, j) => {
+          const td = document.createElement('td'); td.textContent = v;
+          if (j === 3) td.className = dd.length ? 'bad' : 'ok';
+          tr.appendChild(td);
+        });
+        tbody.appendChild(tr);
+      });
+    }
+    $('summary').textContent = `${pass} passed, ${fail} failed`;
+    $('summary').className = fail ? 'bad' : 'ok';
+  } catch (e) { $('summary').textContent = e.message; $('summary').className = 'bad'; }
+  btn.disabled = false;
+};
+
+checkHealth(); setInterval(checkHealth, 10000);
+</script>
+</body>
+</html>

@@ -1,0 +1,754 @@
+{
+ "night": "HARD-3 account takeover, delivery chaos, bad requests",
+ "path": "main",
+ "note": "Expected answers derived by hand from the rules; see test/gen_hard_nights.js",
+ "deliveries": [
+  {
+   "event": {
+    "session_id": "H3",
+    "received_at": "2026-12-16T22:30:00+06:00",
+    "seq": 1,
+    "ts": "2026-12-16T22:30:00+06:00",
+    "type": "SESSION_START",
+    "config": {
+     "night_start": "2026-12-16T22:30:00+06:00",
+     "night_end": "2026-12-17T04:00:00+06:00",
+     "hold_capacity_per_hour": 3,
+     "gap_timeout_ms": 800,
+     "accounts": [
+      {
+       "account_id": "D-1",
+       "customer_id": "C-21",
+       "balance": 120000
+      },
+      {
+       "account_id": "D-2",
+       "customer_id": "C-22",
+       "balance": 30000
+      }
+     ],
+     "rules": {
+      "version": "R-1",
+      "default": {
+       "decision": "APPROVE",
+       "reason": "NONE"
+      },
+      "rules": [
+       {
+        "id": "R-ATO-02",
+        "priority": 10,
+        "enabled": true,
+        "text": "If the customer's SIM was swapped 60 minutes ago or less, and it's a transfer to a payee they have never paid before, and on top of both of those either the amount is 50000 Taka or more or the account has already sent 1 or more outgoing payments (transfers, MFS cash-outs, card payments or bill payments) in the 10 minutes before this one, then decline it as an account takeover, freeze the account, and don't check any further rules."
+       },
+       {
+        "id": "R-ATO-03",
+        "priority": 20,
+        "enabled": true,
+        "text": "If the customer has failed to log in 2 or more times in the 45 minutes before this event, and their SIM was swapped 60 minutes ago or less, hold it for the analysts as an account takeover, and keep checking the rest."
+       }
+      ]
+     }
+    }
+   },
+   "wave": "seq",
+   "status": 200,
+   "body": {
+    "decision": "ACK",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": []
+   }
+  },
+  {
+   "event": {
+    "session_id": "H3",
+    "received_at": "2026-12-16T22:41:00+06:00",
+    "seq": 3,
+    "ts": "2026-12-16T22:41:00+06:00",
+    "type": "LOGIN",
+    "customer": {
+     "id": "C-21",
+     "segment": "SALARIED",
+     "age_band": "26-35",
+     "avg_monthly_out": 40000,
+     "home_geo": "Dhaka",
+     "account_age_days": 900,
+     "last_active_days": 1
+    },
+    "device_id": "D-evil",
+    "geo": "Dhaka",
+    "success": false
+   },
+   "wave": "ooo",
+   "block": 0,
+   "status": 200,
+   "body": {
+    "decision": "ACK",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": []
+   }
+  },
+  {
+   "event": {
+    "session_id": "H3",
+    "received_at": "2026-12-16T22:40:00+06:00",
+    "seq": 2,
+    "ts": "2026-12-16T22:40:00+06:00",
+    "type": "LOGIN",
+    "customer": {
+     "id": "C-21",
+     "segment": "SALARIED",
+     "age_band": "26-35",
+     "avg_monthly_out": 40000,
+     "home_geo": "Dhaka",
+     "account_age_days": 900,
+     "last_active_days": 1
+    },
+    "device_id": "D-evil",
+    "geo": "Dhaka",
+    "success": false
+   },
+   "wave": "ooo",
+   "block": 0,
+   "status": 200,
+   "body": {
+    "decision": "ACK",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": []
+   }
+  },
+  {
+   "event": {
+    "session_id": "H3",
+    "received_at": "2026-12-16T22:45:00+06:00",
+    "seq": 4,
+    "ts": "2026-12-16T22:45:00+06:00",
+    "type": "SIM_SWAP",
+    "customer": {
+     "id": "C-21",
+     "segment": "SALARIED",
+     "age_band": "26-35",
+     "avg_monthly_out": 40000,
+     "home_geo": "Dhaka",
+     "account_age_days": 900,
+     "last_active_days": 1
+    }
+   },
+   "wave": "seq",
+   "status": 200,
+   "body": {
+    "decision": "ACK",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": []
+   }
+  },
+  {
+   "event": {
+    "session_id": "H3",
+    "received_at": "2026-12-16T22:56:00+06:00",
+    "seq": 7,
+    "ts": "2026-12-16T22:56:00+06:00",
+    "type": "MFS_CASHOUT",
+    "customer": {
+     "id": "C-21",
+     "segment": "SALARIED",
+     "age_band": "26-35",
+     "avg_monthly_out": 40000,
+     "home_geo": "Dhaka",
+     "account_age_days": 900,
+     "last_active_days": 1
+    },
+    "account_id": "D-1",
+    "amount": 1000,
+    "agent_id": "AG-1",
+    "geo": "Dhaka",
+    "memo": null
+   },
+   "wave": "ooo",
+   "block": 1,
+   "status": 200,
+   "body": {
+    "decision": "DECLINE",
+    "reason_codes": [
+     "ACCOUNT_FROZEN"
+    ],
+    "matched_rules": [],
+    "actions": [],
+    "balance_after": 110000
+   }
+  },
+  {
+   "event": {
+    "session_id": "H3",
+    "received_at": "2026-12-16T22:55:00+06:00",
+    "seq": 6,
+    "ts": "2026-12-16T22:55:00+06:00",
+    "type": "TRANSFER",
+    "customer": {
+     "id": "C-21",
+     "segment": "SALARIED",
+     "age_band": "26-35",
+     "avg_monthly_out": 40000,
+     "home_geo": "Dhaka",
+     "account_age_days": 900,
+     "last_active_days": 1
+    },
+    "account_id": "D-1",
+    "amount": 2000,
+    "rail": "NPSB",
+    "device_id": "D-C-21",
+    "geo": "Dhaka",
+    "counterparty": {
+     "account_id": "X-NEW2",
+     "bank": "Other Bank",
+     "name": "Payee",
+     "first_seen": null
+    },
+    "memo": null
+   },
+   "wave": "ooo",
+   "block": 1,
+   "status": 200,
+   "body": {
+    "decision": "DECLINE",
+    "reason_codes": [
+     "ACCOUNT_TAKEOVER"
+    ],
+    "matched_rules": [
+     "R-ATO-02"
+    ],
+    "actions": [
+     {
+      "type": "FREEZE",
+      "account_id": "D-1"
+     }
+    ],
+    "balance_after": 110000
+   }
+  },
+  {
+   "event": {
+    "session_id": "H3",
+    "received_at": "2026-12-16T22:50:00+06:00",
+    "seq": 5,
+    "ts": "2026-12-16T22:50:00+06:00",
+    "type": "TRANSFER",
+    "customer": {
+     "id": "C-21",
+     "segment": "SALARIED",
+     "age_band": "26-35",
+     "avg_monthly_out": 40000,
+     "home_geo": "Dhaka",
+     "account_age_days": 900,
+     "last_active_days": 1
+    },
+    "account_id": "D-1",
+    "amount": 10000,
+    "rail": "NPSB",
+    "device_id": "D-C-21",
+    "geo": "Dhaka",
+    "counterparty": {
+     "account_id": "X-NEW",
+     "bank": "Other Bank",
+     "name": "Payee",
+     "first_seen": null
+    },
+    "memo": null
+   },
+   "wave": "ooo",
+   "block": 1,
+   "status": 200,
+   "body": {
+    "decision": "HOLD",
+    "reason_codes": [
+     "ACCOUNT_TAKEOVER"
+    ],
+    "matched_rules": [
+     "R-ATO-03"
+    ],
+    "actions": [],
+    "balance_after": 110000
+   }
+  },
+  {
+   "event": {
+    "session_id": "H3",
+    "received_at": "2026-12-16T22:58:00+06:00",
+    "seq": 6,
+    "ts": "2026-12-16T22:55:00+06:00",
+    "type": "TRANSFER",
+    "customer": {
+     "id": "C-21",
+     "segment": "SALARIED",
+     "age_band": "26-35",
+     "avg_monthly_out": 40000,
+     "home_geo": "Dhaka",
+     "account_age_days": 900,
+     "last_active_days": 1
+    },
+    "account_id": "D-1",
+    "amount": 2000,
+    "rail": "NPSB",
+    "device_id": "D-C-21",
+    "geo": "Dhaka",
+    "counterparty": {
+     "account_id": "X-NEW2",
+     "bank": "Other Bank",
+     "name": "Payee",
+     "first_seen": null
+    },
+    "memo": null
+   },
+   "wave": "seq",
+   "status": 200,
+   "body": {
+    "decision": "DECLINE",
+    "reason_codes": [
+     "ACCOUNT_TAKEOVER"
+    ],
+    "matched_rules": [
+     "R-ATO-02"
+    ],
+    "actions": [
+     {
+      "type": "FREEZE",
+      "account_id": "D-1"
+     }
+    ],
+    "balance_after": 110000
+   }
+  },
+  {
+   "event": {
+    "session_id": "H3",
+    "received_at": "2026-12-16T22:55:00+06:00",
+    "seq": 6,
+    "ts": "2026-12-16T22:55:00+06:00",
+    "type": "TRANSFER",
+    "customer": {
+     "id": "C-21",
+     "segment": "SALARIED",
+     "age_band": "26-35",
+     "avg_monthly_out": 40000,
+     "home_geo": "Dhaka",
+     "account_age_days": 900,
+     "last_active_days": 1
+    },
+    "account_id": "D-1",
+    "amount": 2001,
+    "rail": "NPSB",
+    "device_id": "D-C-21",
+    "geo": "Dhaka",
+    "counterparty": {
+     "account_id": "X-NEW2",
+     "bank": "Other Bank",
+     "name": "Payee",
+     "first_seen": null
+    },
+    "memo": null
+   },
+   "wave": "seq",
+   "status": 409,
+   "body": {
+    "error": "PAYLOAD_MISMATCH"
+   }
+  },
+  {
+   "event": {
+    "session_id": "H3",
+    "received_at": "2026-12-16T22:57:00+06:00",
+    "seq": 8,
+    "ts": "2026-12-16T22:57:00+06:00",
+    "type": "ANALYST_VERDICT",
+    "ref_seq": 5,
+    "verdict": "FRAUD"
+   },
+   "wave": "seq",
+   "status": 200,
+   "body": {
+    "decision": "ACK",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": []
+   }
+  },
+  {
+   "event": {
+    "session_id": "H3",
+    "received_at": "2026-12-16T23:00:00+06:00",
+    "seq": 9,
+    "ts": "2026-12-16T23:00:00+06:00",
+    "type": "TRANSFER",
+    "customer": {
+     "id": "C-22",
+     "segment": "SALARIED",
+     "age_band": "26-35",
+     "avg_monthly_out": 40000,
+     "home_geo": "Dhaka",
+     "account_age_days": 900,
+     "last_active_days": 1
+    },
+    "account_id": "D-2",
+    "amount": 3000,
+    "rail": "NPSB",
+    "device_id": "D-C-22",
+    "geo": "Dhaka",
+    "counterparty": {
+     "account_id": "X-NEW",
+     "bank": "Other Bank",
+     "name": "Payee",
+     "first_seen": "2025-03-01"
+    },
+    "memo": null
+   },
+   "wave": "seq",
+   "status": 200,
+   "body": {
+    "decision": "APPROVE",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": [],
+    "balance_after": 27000
+   }
+  },
+  {
+   "event": {
+    "session_id": "H3",
+    "received_at": "2026-12-16T23:05:00+06:00",
+    "seq": 10,
+    "ts": "2026-12-16T23:05:00+06:00",
+    "type": "SALARY_CREDIT",
+    "customer": {
+     "id": "C-21",
+     "segment": "SALARIED",
+     "age_band": "26-35",
+     "avg_monthly_out": 40000,
+     "home_geo": "Dhaka",
+     "account_age_days": 900,
+     "last_active_days": 1
+    },
+    "account_id": "D-1",
+    "amount": 5000,
+    "source": "ACME"
+   },
+   "wave": "seq",
+   "status": 200,
+   "body": {
+    "decision": "APPROVE",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": [],
+    "balance_after": 125000
+   }
+  },
+  {
+   "event": {
+    "session_id": "H3",
+    "received_at": "2026-12-16T23:10:00+06:00",
+    "seq": 12,
+    "ts": "2026-12-16T23:10:00+06:00",
+    "type": "LOGIN",
+    "customer": {
+     "id": "C-22",
+     "segment": "SALARIED",
+     "age_band": "26-35",
+     "avg_monthly_out": 40000,
+     "home_geo": "Dhaka",
+     "account_age_days": 900,
+     "last_active_days": 1
+    },
+    "device_id": "D-evil",
+    "geo": "Dhaka",
+    "success": true
+   },
+   "wave": "seq",
+   "status": 200,
+   "body": {
+    "decision": "ACK",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": []
+   }
+  },
+  {
+   "event": {
+    "session_id": "H3",
+    "received_at": "2026-12-16T23:09:00+06:00",
+    "seq": 11,
+    "ts": "2026-12-16T23:09:00+06:00",
+    "type": "LOGIN",
+    "customer": {
+     "id": "C-22",
+     "segment": "SALARIED",
+     "age_band": "26-35",
+     "avg_monthly_out": 40000,
+     "home_geo": "Dhaka",
+     "account_age_days": 900,
+     "last_active_days": 1
+    },
+    "device_id": "D-evil",
+    "geo": "Dhaka",
+    "success": true
+   },
+   "wave": "seq",
+   "status": 409,
+   "body": {
+    "error": "STALE_SEQ"
+   }
+  },
+  {
+   "event": {
+    "session_id": "H3",
+    "received_at": "2026-12-16T23:20:00+06:00",
+    "seq": 13,
+    "ts": "2026-12-16T23:20:00+06:00",
+    "type": "TRANSFER",
+    "customer": {
+     "id": "C-22",
+     "segment": "SALARIED",
+     "age_band": "26-35",
+     "avg_monthly_out": 40000,
+     "home_geo": "Dhaka",
+     "account_age_days": 900,
+     "last_active_days": 1
+    },
+    "account_id": "D-2",
+    "amount": -5,
+    "rail": "NPSB",
+    "device_id": "D-C-22",
+    "geo": "Dhaka",
+    "counterparty": {
+     "account_id": "X-OK",
+     "bank": "Other Bank",
+     "name": "Payee",
+     "first_seen": "2024-01-01"
+    },
+    "memo": null
+   },
+   "wave": "seq",
+   "status": 400,
+   "body": {
+    "error": "INVALID_FIELD"
+   }
+  },
+  {
+   "event": {
+    "session_id": "H3",
+    "received_at": "2026-12-16T23:20:00+06:00",
+    "seq": 13,
+    "ts": "2026-12-16T23:20:00+06:00",
+    "type": "TRANSFER",
+    "customer": {
+     "id": "C-22",
+     "segment": "SALARIED",
+     "age_band": "26-35",
+     "avg_monthly_out": 40000,
+     "home_geo": "Dhaka",
+     "account_age_days": 900,
+     "last_active_days": 1
+    },
+    "account_id": "D-2",
+    "amount": 100,
+    "rail": null,
+    "device_id": "D-C-22",
+    "geo": "Dhaka",
+    "counterparty": {
+     "account_id": "X-OK",
+     "bank": "Other Bank",
+     "name": "Payee",
+     "first_seen": "2024-01-01"
+    },
+    "memo": null
+   },
+   "wave": "seq",
+   "status": 400,
+   "body": {
+    "error": "MISSING_FIELD"
+   }
+  },
+  {
+   "event": {
+    "session_id": "H3",
+    "received_at": "2026-12-16T23:20:00+06:00",
+    "seq": 13,
+    "ts": "2026-12-16T23:20:00+06:00",
+    "type": "WIRE",
+    "customer": {
+     "id": "C-22",
+     "segment": "SALARIED",
+     "age_band": "26-35",
+     "avg_monthly_out": 40000,
+     "home_geo": "Dhaka",
+     "account_age_days": 900,
+     "last_active_days": 1
+    },
+    "account_id": "D-2",
+    "amount": 100,
+    "rail": "NPSB",
+    "device_id": "D-C-22",
+    "geo": "Dhaka",
+    "counterparty": {
+     "account_id": "X-OK",
+     "bank": "Other Bank",
+     "name": "Payee",
+     "first_seen": "2024-01-01"
+    },
+    "memo": null
+   },
+   "wave": "seq",
+   "status": 400,
+   "body": {
+    "error": "UNKNOWN_TYPE"
+   }
+  },
+  {
+   "event": {
+    "session_id": "H3",
+    "received_at": "2026-12-16T23:20:00+06:00",
+    "seq": 13,
+    "ts": "2026-12-16T23:20:00+06:00",
+    "type": "TRANSFER",
+    "customer": {
+     "id": "C-22",
+     "segment": "SALARIED",
+     "age_band": "26-35",
+     "avg_monthly_out": 40000,
+     "home_geo": "Dhaka",
+     "account_age_days": 900,
+     "last_active_days": 1
+    },
+    "account_id": "D-99",
+    "amount": 100,
+    "rail": "NPSB",
+    "device_id": "D-C-22",
+    "geo": "Dhaka",
+    "counterparty": {
+     "account_id": "X-OK",
+     "bank": "Other Bank",
+     "name": "Payee",
+     "first_seen": "2024-01-01"
+    },
+    "memo": null
+   },
+   "wave": "seq",
+   "status": 400,
+   "body": {
+    "error": "UNKNOWN_ACCOUNT"
+   }
+  },
+  {
+   "event": {
+    "session_id": "H3",
+    "received_at": "2026-12-16T23:20:00Z",
+    "seq": 13,
+    "ts": "2026-12-16T23:20:00Z",
+    "type": "TRANSFER",
+    "customer": {
+     "id": "C-22",
+     "segment": "SALARIED",
+     "age_band": "26-35",
+     "avg_monthly_out": 40000,
+     "home_geo": "Dhaka",
+     "account_age_days": 900,
+     "last_active_days": 1
+    },
+    "account_id": "D-2",
+    "amount": 100,
+    "rail": "NPSB",
+    "device_id": "D-C-22",
+    "geo": "Dhaka",
+    "counterparty": {
+     "account_id": "X-OK",
+     "bank": "Other Bank",
+     "name": "Payee",
+     "first_seen": "2024-01-01"
+    },
+    "memo": null
+   },
+   "wave": "seq",
+   "status": 400,
+   "body": {
+    "error": "INVALID_FIELD"
+   }
+  },
+  {
+   "event": {
+    "session_id": "H3",
+    "received_at": "2026-12-16T23:20:00+06:00",
+    "seq": 13,
+    "ts": "2026-12-16T23:20:00+06:00",
+    "type": "TRANSFER",
+    "customer": {
+     "id": "C-22",
+     "segment": "SALARIED",
+     "age_band": "26-35",
+     "avg_monthly_out": 40000,
+     "home_geo": "Dhaka",
+     "account_age_days": 900,
+     "last_active_days": 1
+    },
+    "account_id": "D-2",
+    "amount": 100,
+    "rail": "NPSB",
+    "device_id": "D-C-22",
+    "geo": "Dhaka",
+    "counterparty": {
+     "account_id": "X-OK",
+     "bank": "Other Bank",
+     "name": "Payee",
+     "first_seen": "2024-01-01"
+    },
+    "memo": null
+   },
+   "wave": "seq",
+   "status": 200,
+   "body": {
+    "decision": "APPROVE",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": [],
+    "balance_after": 26900
+   }
+  },
+  {
+   "event": {
+    "session_id": "H3",
+    "received_at": "2026-12-16T23:30:00+06:00",
+    "seq": 14,
+    "ts": "2026-12-16T23:30:00+06:00",
+    "type": "SESSION_END"
+   },
+   "wave": "seq",
+   "status": 200,
+   "body": {
+    "decision": "ACK",
+    "reason_codes": [
+     "NONE"
+    ],
+    "matched_rules": [],
+    "actions": []
+   }
+  }
+ ]
+}
