@@ -53,6 +53,8 @@ function protect(text) {
   let t = String(text).replace(/[“”„‟″]/g, '"').replace(/[‘’‛`´]/g, "'").replace(/\s+/g, ' ').trim();
   t = t.replace(/"([^"]*)"/g, (_, s) => `⟦q${st.q.push(s) - 1}⟧`);
   t = t.toLowerCase();
+  // "hold" used as a verb in a condition header ("when both of these hold:") is not the HOLD outcome
+  t = t.replace(/\b(these|those|the following|(?:the )?conditions|things|of them)\s+(all\s+)?holds?\b/g, '$1 $2are true');
   // event kinds lists → ⟦k:a+b⟧
   t = t.replace(KIND_RUN, (m) => `⟦k:${kindsIn(m).join('+')}⟧`);
   // typed values
@@ -252,7 +254,16 @@ function binary(s, conj, depth) {
   if (!cuts.length) return null;
   let best = null;
   for (const [a, b] of cuts) {
-    const L = parseCond(s.slice(0, a), depth + 1), R = parseCond(s.slice(b), depth + 1);
+    const left = s.slice(0, a);
+    let right = s.slice(b);
+    // shared subject: "the hour is at least 1 and less than 5" → right side reuses the left subject
+    const bare = right.trim().match(/^(⟦c:[^⟧]+⟧)(?:\s+[a-z]+)?$/);
+    const leftComps = [...left.matchAll(/⟦c:[^⟧]+⟧/g)];
+    if (bare && leftComps.length) {
+      const lc = leftComps[leftComps.length - 1];
+      right = left.slice(0, lc.index) + bare[1] + left.slice(lc.index + lc[0].length);
+    }
+    const L = parseCond(left, depth + 1), R = parseCond(right, depth + 1);
     const unk = L.unk + R.unk;
     if (!best || unk < best.unk) best = { nodes: [L.node, R.node], unk };
   }
@@ -326,15 +337,23 @@ function parseLeaf(raw) {
   if (comps.length) {
     let main = comps[comps.length - 1], filter = null;
     if (comps.length > 1) {
+      // An amount filter ("transfers of at least 10000 Taka") is a Taka value that is not the
+      // leaf's own comparison ("... is 3 or more"). A count ("used for 3 or more card payments")
+      // is never a filter, whatever word precedes it.
       const isFilter = (c) => {
         const before = s.slice(0, c.index), after = s.slice(c.index + c[0].length);
-        return /(?:\bof|\bworth|\bfor|\beach|\bamounts?|\bamounting to|\bvalued at)\s*$/.test(before) || /^\s*(?:taka|tk)\b/.test(after) && !/\bis\s*$/.test(before);
+        return /^\s*(?:taka|tk)\b/.test(after) && !/\b(?:is|are|was|were)\s*$/.test(before);
       };
       const f = comps.find(isFilter);
       if (f) { filter = f; main = comps.find((c) => c !== f) || main; }
     }
     const subject = (s.slice(0, main.index) + ' ⟦V⟧ ' + s.slice(main.index + main[0].length)).replace(/\s+/g, ' ');
     return mkLeaf(subject, main[1], Number(main[2]), s, null, filter ? { op: filter[1], v: Number(filter[2]) } : null);
+  }
+  // eq with a quoted value after a verb phrase: "the latest password reset was done by "CALL_CENTER""
+  if ((m = s.match(/^(.*?)\s+(?:is|are|was|were)\s+(?:done |made |carried out |performed )?(?:by|via|through|using|with)\s+(⟦q\d+⟧)$/))) {
+    const p = parseValue(m[2]);
+    if (p.ok) return mkLeaf(m[1], 'eq', p.v, s);
   }
   // eq with explicit value at the end
   if ((m = s.match(new RegExp(`^(.*?)\\s+(?:is equal to|is exactly|equals|is|are|was|were)\\s+${VALUE_TAIL}$`)))) {
@@ -372,10 +391,28 @@ function statement(s) {
 function ok(fact, op, value) { return { node: { fact, op, value }, unk: 0 }; }
 function unknownLeaf(s) { return { node: { fact: 'unknown:' + s.slice(0, 60), op: 'eq', value: true }, unk: 1 }; }
 
+// A leaf must consume exactly the comparisons it represents. Extra comparator tokens mean
+// another condition was swallowed (e.g. "is at least 1 and less than 5" read as just "< 5").
+function swallowedComparisons(op, full, filter) {
+  const own = ['gt', 'gte', 'lt', 'lte'].includes(op) ? 1 : 0;
+  return Math.max(0, (full.match(/⟦c:/g) || []).length - own - (filter ? 1 : 0));
+}
+// A bare connector left inside an undefined leaf means a split on "and"/"or" was skipped.
+// Phrases that legitimately contain "or" are removed first.
+const hasBareConnector = (full) => /\s(?:and|or)\s/.test(
+  full.replace(/⟦[^⟧]*⟧/g, ' ').replace(/\b(?:missing or null|null or missing|absent or null)\b/g, ' '));
+
 function mkLeaf(subject, op, value, full, enumFact, filter) {
   const fact = identify(subject, { op, value, full, enumFact, filter });
-  if (!fact) return { node: { fact: 'unknown:' + full.slice(0, 60), op, value }, unk: 1 };
-  if (fact === '__undefined__') return { node: { fact: 'undefined:' + full.slice(0, 60), op, value }, unk: 0, undef: true };
+  const extra = swallowedComparisons(op, full, filter);
+  if (!fact) return { node: { fact: 'unknown:' + full.slice(0, 60), op, value }, unk: 1 + extra };
+  if (fact === '__undefined__') {
+    // Undefined facts are allowed on purpose (they read as missing), but they must not be a free
+    // way to swallow several conditions: that is what made wrong parses look confident.
+    const unk = extra + (hasBareConnector(full) ? 1 : 0);
+    return { node: { fact: 'undefined:' + full.slice(0, 60), op, value }, unk, undef: true };
+  }
+  if (extra) return { node: { fact, op, value }, unk: extra };
   // enum words compared with a plain-word value: canonicalise to the fact's own enum
   if (typeof value === 'string' && enumFact && enumFact !== fact) {
     const hit = ENUMS.find(([, f, v]) => f === fact && v.toLowerCase().replace(/_/g, ' ') === value.toLowerCase().replace(/_/g, ' '));
@@ -439,7 +476,9 @@ function featureProps(s, extra) {
   } else if (/\b(?:largest|biggest|highest|maximum|max|single largest|top)\b/.test(s)) p.measure = 'max';
   else if (/\b(?:total|sum|added up|add up|combined|altogether|in total|summed)\b/.test(s)) p.measure = 'sum';
   else if (/\bmemo\b/.test(s) && /\b(?:latest|last|most recent|previous|prior)\b/.test(s)) p.measure = 'last:memo';
-  else if (/\bmethod\b|\bhow (?:the|their) password was reset\b|\bhow .* reset\b/.test(s) && /\b(?:latest|last|most recent|previous|prior)\b/.test(s)) p.measure = 'last:method';
+  else if ((/\bmethod\b|\bhow (?:the|their) password was reset\b|\bhow .* reset\b/.test(s)
+            || /\breset (?:was|is) (?:done |made |carried out |performed )?(?:by|via|through|using|with)\b/.test(s))
+           && /\b(?:latest|last|most recent|previous|prior)\b/.test(s)) p.measure = 'last:method';
   else if (/\bnew device\b/.test(s) && /\b(?:latest|last|most recent|previous|prior)\b/.test(s) && /device change|moved|changed|switched/.test(s)) p.measure = 'last:new_device_id';
   else if (p.win) p.measure = 'count';
   // filter

@@ -1,3 +1,3 @@
 { "name": "night-watch", "version": "1.0.0", "private": true,
   "main": "server.js", "engines": { "node": ">=18" },
-  "scripts": { "start": "node server.js", "test": "node test/parser_cases.js && node test/parser_cases2.js && node test/features.js && node test/smoke.js" } }
+  "scripts": { "start": "node server.js", "test": "node test/parser_cases.js && node test/parser_cases2.js && node test/parser_cases3.js && node test/features.js && node test/smoke.js" } }
