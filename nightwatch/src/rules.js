@@ -37,13 +37,27 @@ async function compileRuleset(rs) {
   if (!rs || typeof rs !== 'object' || !Array.isArray(rs.rules)) throw new CompilationError('bad ruleset');
   const rules = await Promise.all(rs.rules.map(async (r) => {
     const enabled = r.enabled !== false;
-    // a disabled rule is skipped completely; still try to compile, but never fail the ruleset for it
+    // A rule we cannot read never matches, and the rest of the ruleset still runs. A 422 is "never the expected
+    // answer" (RL §1.8) and would throw away every other rule, so it is kept for rulesets that are not usable at all.
     let c;
-    try { c = await compileText(r.text); } catch (e) { if (enabled) throw e; c = { when: { any: [] }, then: { decision: 'APPROVE', reason: 'NONE', freeze: false }, stop: false }; }
+    try { c = await compileText(r.text); } catch (e) {
+      if (enabled) console.warn(`rule ${r.id} could not be compiled (${e.message}); it will never match`);
+      c = { when: { any: [] }, then: { decision: 'APPROVE', reason: 'NONE', freeze: false }, stop: false };
+    }
     return { id: String(r.id), priority: Number(r.priority) || 0, enabled, ...c };
   }));
-  rules.sort((a, b) => a.priority - b.priority || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  rules.sort((a, b) => a.priority - b.priority || codepointCompare(a.id, b.id));
   return { version: rs.version, default: normDefault(rs.default), rules };
+}
+
+// RL §1.2: ties are broken by id in ascending codepoint order (JS `<` compares UTF-16 units instead)
+function codepointCompare(a, b) {
+  const A = [...a], B = [...b];
+  for (let i = 0; i < Math.min(A.length, B.length); i++) {
+    const d = A[i].codePointAt(0) - B[i].codePointAt(0);
+    if (d) return d;
+  }
+  return A.length - B.length;
 }
 
 function emptyRuleset(rs) {

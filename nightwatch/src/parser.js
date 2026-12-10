@@ -79,6 +79,9 @@ function protect(text) {
   t = t.replace(/,?\s*\b(?:not counting|excluding|leaving out|without counting) (?:this|the current) (?:one|event|payment|transfer|cash-?out|card payment|transaction)(?: itself)?\b\s*,?/g, ' ⟦exc⟧ ');
   t = t.replace(/,?\s*\b(?:including|counting|together with|along with|plus) (?:this|the current|the present) (?:one|event|payment|transfer|cash-?out|card payment|transaction)(?: (?:too|as well|itself))?\b\s*,?/g, ' ⟦inc⟧ ');
   t = t.replace(/,?\s*\b(?:this|the current) (?:one|event|payment|transfer|cash-?out|card payment|transaction) (?:included|also counts|counts too|counts as well|is (?:also )?(?:included|counted))\b\s*,?/g, ' ⟦inc⟧ ');
+  // a time window set off by commas ("the total ..., in the 90 minutes before this one, is ...") belongs to its
+  // own condition: drop the leading comma, and the trailing one only when the condition's verb follows
+  t = t.replace(/,\s*(in the (?:last |past |previous )?\d+ minutes? (?:before|leading up to|prior to) (?:this|the current) (?:one|event|payment|transfer|cash-?out|card payment|transaction))(\s*⟦(?:inc|exc)⟧)?\s*(?:,\s*(?=(?:is|are|was|were|equals|numbers?|comes? to|adds? up|totals?)\b))?/g, ' $1$2 ');
   // parentheticals
   for (let i = 0; i < 3; i++) t = t.replace(/\(([^()]*)\)/g, (_, s) => `⟦p${st.p.push(s.trim()) - 1}⟧`);
   // value lists after one of / none of / contains

@@ -11,7 +11,7 @@
     "client:install": "npm --prefix client install",
     "client:dev": "npm --prefix client run dev",
     "build": "npm --prefix client install && npm --prefix client run build",
-    "test": "node test/parser_cases.js && node test/parser_cases2.js && node test/parser_cases3.js && node test/features.js && node test/smoke.js && node test/http.js"
+    "test": "node test/parser_cases.js && node test/parser_cases2.js && node test/parser_cases3.js && node test/parser_cases4.js && node test/features.js && node test/smoke.js && node test/spec_checks.js && node test/http.js"
   },
   "dependencies": {
     "express": "^5.3.0",

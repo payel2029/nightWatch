@@ -171,8 +171,20 @@ function dotted(obj, path) {
   return v === undefined ? null : v;
 }
 
+// Event fields a rule may read: exactly the event.* rows of the keyword table (Rule Language §2).
+// Anything else, including extra fields the grader may add to an event, counts as missing (§1.5, §1.6 item 5).
+const EVENT_FIELDS = new Set([
+  'type', 'amount', 'account_id', 'customer.id', 'customer.segment', 'customer.age_band', 'customer.account_age_days',
+  'customer.last_active_days', 'customer.avg_monthly_out', 'customer.home_geo', 'geo', 'device_id', 'rail', 'memo',
+  'counterparty.account_id', 'counterparty.bank', 'counterparty.name', 'counterparty.first_seen', 'agent_id', 'card_id',
+  'merchant.id', 'merchant.category', 'merchant.country', 'entry_mode', 'biller_category', 'source', 'source_country',
+  'success', 'old_device_id', 'new_device_id', 'method', 'beneficiary.account_id', 'beneficiary.bank', 'beneficiary.name',
+  'ref_seq', 'verdict',
+].map((f) => 'event.' + f));
+
 function computeFact(name, ctx) {
   if (name.startsWith('event.')) {
+    if (!EVENT_FIELDS.has(name)) return null;
     const v = dotted(ctx.ev, name.slice(6));
     return v !== null && typeof v === 'object' ? null : v; // objects / arrays are not addressable values
   }

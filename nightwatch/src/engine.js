@@ -124,8 +124,11 @@ class Engine {
       s.gapTimer = setTimeout(() => {
         s.gapTimer = null;
         if (s.pending.has(s.nextSeq) || !s.pending.size) return this.drain(s);
-        s.skipped.add(s.nextSeq);   // give the missing slot up
-        s.nextSeq++;
+        // Give up every missing slot before the lowest waiting event at once: a lost event's late copy
+        // comes 4 s or more after its slot is given up, so waiting gap_ms again per slot only risks the 8 s limit.
+        const lowest = Math.min(...s.pending.keys());
+        for (let q = s.nextSeq; q < lowest; q++) s.skipped.add(q);
+        s.nextSeq = lowest;
         this.drain(s);
       }, s.gapMs);
     }
