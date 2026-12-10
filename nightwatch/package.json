@@ -1,3 +1,23 @@
-{ "name": "night-watch", "version": "1.0.0", "private": true,
-  "main": "server.js", "engines": { "node": ">=18" },
-  "scripts": { "start": "node server.js", "test": "node test/parser_cases.js && node test/parser_cases2.js && node test/features.js && node test/smoke.js" } }
+{
+  "name": "night-watch",
+  "version": "2.0.0",
+  "private": true,
+  "main": "server.js",
+  "engines": { "node": ">=20.19" },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "dev:memdb": "node --watch server.js --memdb",
+    "client:install": "npm --prefix client install",
+    "client:dev": "npm --prefix client run dev",
+    "build": "npm --prefix client install && npm --prefix client run build",
+    "test": "node test/parser_cases.js && node test/parser_cases2.js && node test/features.js && node test/smoke.js && node test/http.js"
+  },
+  "dependencies": {
+    "express": "^5.3.0",
+    "mongoose": "^9.13.4"
+  },
+  "devDependencies": {
+    "mongodb-memory-server": "^12.0.0"
+  }
+}

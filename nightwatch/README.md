@@ -1,39 +1,86 @@
 # Night Watch: real-time rule engine (BYTE CITY AI Hackathon, Mission 01)
 
-Plain Node.js (18+), with no dependencies. `GET /health` and `POST /decide`.
+A MERN app: **M**ongoDB keeps the decision log, **E**xpress serves the API, **R**eact is the dashboard, **N**ode runs it all.
+
+The graded API is unchanged and never depends on MongoDB:
+
+| Route | Answer |
+|---|---|
+| `GET /health` | `{"status":"ok"}` |
+| `POST /decide` | the engine's decision for one event (any Content-Type; bad JSON → `400 MALFORMED_JSON`) |
+
+The rule engine keeps each night's state in memory and answers from it. Every answer is then written to the decision
+log (MongoDB if connected, otherwise memory), so a slow or missing database can never delay or change a decision.
+
+## Run it locally
+
+Needs Node 20.19 or newer.
 
 ```
-npm start          # PORT env var, default 8080
-npm test           # infrastructure smoke test
+npm install                # server packages
+npm run build              # installs and builds the React dashboard into client/dist
+npm run dev:memdb          # server + a throwaway local MongoDB (no install needed; first run downloads it)
 ```
+
+Open http://localhost:8080. Other ways to start:
+
+| Command | MongoDB |
+|---|---|
+| `npm start` | `MONGODB_URI` if set (in `.env` or the environment), otherwise decisions stay in memory |
+| `npm run dev:memdb` | temporary in-memory MongoDB, gone when the server stops |
+| `docker compose up --build` | real MongoDB 7 in a container, data kept in a volume |
+
+To work on the dashboard with hot reload, run the server (`npm run dev:memdb`) and in a second terminal
+`npm run client:dev`, then open http://localhost:5173 (API calls are proxied to 8080).
+
+## Dashboard
+
+| Page | What it shows |
+|---|---|
+| Dashboard | decisions logged, outcome breakdown, average answer time, storage status, latest decisions |
+| Send event | send any event to `/decide`, or step through a fixture event by event, with the expected answer |
+| Replay | run a whole fixture night and compare every answer with the expected one |
+| History | every night in the log, each decision with its full event and response |
+
+Dashboard API (read-only): `GET /api/status`, `/api/stats`, `/api/nights`, `/api/nights/:id`, `/api/fixtures`, `/api/fixtures/:name`.
+The log holds customer data: on a public host set `NW_DASHBOARD_TOKEN`, and the dashboard will ask for it.
+
+## Configuration (all optional; see `.env.example`)
+
+| Variable | Use |
+|---|---|
+| `PORT` | default 8080 |
+| `MONGODB_URI` | MongoDB for the decision log (local, Docker or Atlas) |
+| `NW_DASHBOARD_TOKEN` | require this token (header `x-dashboard-token`) for `/api/*` except `/api/status` |
+| `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` | optional AI translator for rules the hand parser is unsure about |
+| `NW_LLM_MODE` | `hybrid` (default), `llm-first` or `off` |
+| `NW_LLM_MODEL`, `OPENAI_BASE_URL`, `NW_LLM_TIMEOUT_MS` | AI translator settings (default timeout 5500 ms; on failure the hand parser's result is used) |
 
 ## Layout
-| File | What it does |
+
+| Path | What it does |
 |---|---|
-| `server.js` | HTTP layer, MALFORMED_JSON, routing |
-| `src/validate.js` | Envelope and per-type schema checks → MISSING_FIELD / INVALID_FIELD / UNKNOWN_TYPE |
-| `src/engine.js` | Per-session state, re-ordering buffer, gap timeout and give-up, idempotency (duplicate → stored answer, PAYLOAD_MISMATCH, STALE_SEQ), the 7-step decision pipeline, ledger, holds and hourly capacity, analyst verdicts, freezes, confirmed-fraud payees |
-| `src/rules.js` | Ruleset compile (priority, then id) + evaluation of condition trees with the strict operator semantics of Rule Language §1.4 |
-| `src/parser.js` | Hand-written English → rule translator following the desk's conventions (§1.7) and the keyword table |
-| `src/llm.js` | Optional AI translator (Anthropic or any OpenAI-compatible API) for rules the hand parser is unsure about |
-| `src/features.js` | Every built-in fact and feature of the keyword table, computed from the night's history (§1.6) |
-
-## Optional AI translator
-Set one of these on your host:
-- `ANTHROPIC_API_KEY` (model: `NW_LLM_MODEL`, default `claude-haiku-5-5`)
-- `OPENAI_API_KEY`, plus `OPENAI_BASE_URL` for any OpenAI-compatible provider (default model `gpt-4o-mini`)
-
-`NW_LLM_MODE=hybrid` (the default) sends only the rules the hand parser couldn't fully link to keywords. `llm-first` sends every rule. `off` disables it.
-`NW_LLM_TIMEOUT_MS` defaults to 5500. If the call fails or times out, the hand parser's result is used. Results are cached per rule text.
+| `server.js` | starts Express, then connects MongoDB in the background |
+| `src/app.js` | Express routes: graded API, dashboard API, React build |
+| `src/db.js` | optional MongoDB connection (URI, in-memory dev server, or none) with retry |
+| `src/audit.js`, `src/models/Decision.js` | decision log: Mongoose model, with an in-memory fallback |
+| `src/engine.js` | per-night state, re-ordering buffer, gap timeout, idempotency, the 7-step decision pipeline, holds, freezes, verdicts |
+| `src/rules.js` | ruleset compile (priority, then id) and evaluation of condition trees |
+| `src/parser.js` | hand-written English → rule translator |
+| `src/llm.js` | optional AI translator |
+| `src/features.js` | built-in facts and keyword-table features computed from the night's history |
+| `client/` | React + Vite dashboard |
+| `fixtures/` | sample nights with expected answers (`Night_Watch_Hard_*` come from `test/gen_hard_nights.js`) |
 
 ## Tests
-`node test/parser_cases.js`, `node test/parser_cases2.js`, `node test/features.js`, `node test/smoke.js`, and `node test/replay.js fixtures/Night_Watch_Night_0.json http://localhost:8080`.
 
-## Concurrency
-Node runs on one thread and each event is processed synchronously in seq order, so a rush of requests
-on one account can't race. Events that arrive early wait (as pending promises) until their turn comes or
-until the missing seq is given up after `gap_timeout_ms`.
+```
+npm test                                            # parser, features, engine smoke test, HTTP contract test
+node test/replay.js fixtures/Night_Watch_Night_0.json http://localhost:8080
+```
 
 ## Deploy
-Any Node host (Render, Railway, Fly, a VPS) works, as does the included Dockerfile. Run it as a single
-instance, because state is in memory.
+
+Use the Dockerfile (it builds the dashboard and runs as a non-root user), or any Node host with
+build command `npm install && npm run build` and start command `npm start`. Set `MONGODB_URI` (for example MongoDB Atlas).
+Run a **single instance**: each night's engine state lives in memory.
